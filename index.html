@@ -3,23 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tivoli Skytebane - Nivåer</title>
+    <title>Tivoli Skytebane - Anti-Spam</title>
     <style>
         :root {
             --sky-color: #87CEEB;
             --grass-color: #2e7d32;
             --accent-yellow: #ffeb3b;
-            --menu-bg: rgba(0, 0, 0, 0.8);
+            --menu-bg: rgba(0, 0, 0, 0.85);
         }
 
         body {
             margin: 0;
             padding: 0;
             overflow: hidden;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background-color: var(--sky-color);
             touch-action: manipulation;
             user-select: none;
+            -webkit-tap-highlight-color: transparent; /* Fjerner grå boks ved trykk på mobil */
         }
 
         #game-container {
@@ -28,7 +29,7 @@
             height: 100vh;
             background: linear-gradient(to bottom, var(--sky-color) 70%, var(--grass-color) 70%);
             overflow: hidden;
-            cursor: crosshair;
+            /* cursor: crosshair;  Fjernet for bedre touch-følelse */
         }
 
         /* --- MENY --- */
@@ -49,10 +50,13 @@
 
         #menu-overlay h1 {
             font-size: 3rem;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
             color: var(--accent-yellow);
             text-shadow: 2px 2px 10px rgba(0,0,0,0.5);
+            text-align: center;
         }
+        
+        #menu-overlay p { font-size: 1.2rem; margin-bottom: 30px; }
 
         .level-buttons {
             display: flex;
@@ -67,10 +71,11 @@
             cursor: pointer;
             background: #d32f2f;
             color: white;
-            border: 4px solid white;
-            border-radius: 10px;
+            border: 3px solid rgba(255,255,255,0.8);
+            border-radius: 12px;
             transition: transform 0.1s, background 0.2s;
             touch-action: manipulation;
+            font-weight: bold;
         }
 
         .btn:active {
@@ -91,7 +96,8 @@
         #score {
             font-size: 2.5rem;
             color: white;
-            text-shadow: 3px 3px 0px #000;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            font-weight: bold;
         }
 
         #back-btn {
@@ -99,52 +105,55 @@
             top: 20px;
             left: 20px;
             z-index: 50;
-            padding: 10px;
-            background: rgba(255,255,255,0.2);
-            border: none;
+            padding: 10px 20px;
+            background: rgba(0,0,0,0.3);
+            border: 2px solid rgba(255,255,255,0.5);
             color: white;
-            border-radius: 5px;
+            border-radius: 8px;
             cursor: pointer;
-            display: none; /* Skjult til spillet starter */
+            display: none;
+            font-size: 1rem;
+            touch-action: manipulation;
         }
 
         .target {
             position: absolute;
             width: 80px;
             height: 80px;
-            background-color: var(--accent-yellow);
-            border-radius: 50% 50% 0 0;
+            /* background-color: var(--accent-yellow); Fjernet gul bakgrunn for renere look */
             display: flex;
             justify-content: center;
             align-items: center;
-            font-size: 40px;
-            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            font-size: 60px; /* Større and */
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.2s;
             touch-action: none;
+            cursor: pointer;
+            /* Vi fjerner pointer-events: none herfra, da JS nå håndterer låsingen */
         }
 
         .target::after { content: '🦆'; }
 
         .target.hit {
-            transform: rotateX(90deg) translateY(50px);
-            pointer-events: none;
-            opacity: 0.5;
+            transform: rotateX(90deg) translateY(30px);
+            opacity: 0.6;
         }
 
         .shelf {
             position: absolute;
             width: 100%;
-            height: 20px;
+            height: 25px;
             background: #5d4037;
             bottom: 30%;
-            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            border-top: 3px solid #4e342e;
         }
     </style>
 </head>
 <body>
 
     <div id="menu-overlay">
-        <h1>Tivoli Skyting</h1>
-        <p>Velg et nivå for å starte:</p>
+        <h1>Tivoli Skyting 🦆</h1>
+        <p>Velg vanskelighetsgrad:</p>
         <div class="level-buttons">
             <button class="btn" onclick="startGame(1)">1</button>
             <button class="btn" onclick="startGame(2)">2</button>
@@ -157,7 +166,7 @@
     <button id="back-btn" onclick="showMenu()">↩ Meny</button>
 
     <div id="ui">
-        <div id="score">Poeng: 0</div>
+        <div id="score">0</div>
     </div>
 
     <div id="game-container">
@@ -173,27 +182,22 @@
         let score = 0;
         let gameActive = false;
         const targetCount = 6;
-        const respawnTime = 2000;
+        const respawnTime = 2000; // 2 sekunder nede
 
         function startGame(level) {
-            // Nullstill spilltilstand
             score = 0;
-            scoreElement.innerText = `Poeng: 0`;
+            scoreElement.innerText = `0`;
             gameActive = true;
             
-            // Skjul meny, vis "tilbake"-knapp
             menuOverlay.style.display = 'none';
             backBtn.style.display = 'block';
 
-            // Beregn fartsmultiplikator: 1.2 ^ (nivå - 1)
-            // Nivå 1 = 1x, Nivå 2 = 1.2x, Nivå 3 = 1.44x, osv.
-            const speedMultiplier = Math.pow(1.2, level - 1);
+            // Øker farten med 25% per nivå for tydeligere forskjell
+            const speedMultiplier = Math.pow(1.25, level - 1);
 
-            // Fjern gamle ender hvis de finnes
             const oldTargets = document.querySelectorAll('.target');
             oldTargets.forEach(t => t.remove());
 
-            // Lag nye ender for valgt nivå
             for (let i = 0; i < targetCount; i++) {
                 createTarget(speedMultiplier);
             }
@@ -209,25 +213,40 @@
             const target = document.createElement('div');
             target.className = 'target';
             
+            // --- VIKTIG ENDRING HER ---
+            // Vi lager en lokal variabel "erNede" som kun gjelder for DENNE ene anden.
+            // Dette fungerer som en lås.
+            let erNede = false; 
+            
             let posX = Math.random() * (window.innerWidth - 80);
-            let baseSpeed = 2 + Math.random() * 3;
+            let baseSpeed = 1.5 + Math.random() * 2.5;
             let currentSpeed = baseSpeed * multiplier;
             let direction = Math.random() > 0.5 ? 1 : -1;
             
-            target.style.bottom = '32%';
+            target.style.bottom = '31%'; // Justert litt for å sitte bedre på hylla
             target.style.left = posX + 'px';
 
+            // Lytter etter trykk (både mus og touch)
             target.addEventListener('pointerdown', (e) => {
-                if (!target.classList.contains('hit')) {
-                    hitTarget(target);
+                e.preventDefault(); // Hindrer dobbelttrykk-zoom etc.
+                
+                // HVIS spillet er i gang OG anden IKKE er nede:
+                if (gameActive && !erNede) {
+                    erNede = true; // LÅS anden umiddelbart!
+                    hitTarget(target, () => {
+                        // Dette er en funksjon som kjøres når anden spretter opp igjen
+                        erNede = false; // LÅS OPP anden igjen
+                    });
                 }
+                // Hvis erNede allerede er true (pga spamming), skjer ingenting her.
             });
 
             container.appendChild(target);
 
             function move() {
-                if (!gameActive) return; // Stopper loopen hvis vi går til menyen
+                if (!gameActive) return;
 
+                // Flytt bare hvis den ikke er truffet
                 if (!target.classList.contains('hit')) {
                     posX += currentSpeed * direction;
 
@@ -242,19 +261,25 @@
             move();
         }
 
-        function hitTarget(el) {
+        // Mottar nå en "onRespawn" funksjon som parameter
+        function hitTarget(el, onRespawnCallback) {
             score += 10;
-            scoreElement.innerText = `Poeng: ${score}`;
+            scoreElement.innerText = `${score}`;
+            
+            // Legger til CSS-klassen for animasjonen
             el.classList.add('hit');
 
+            // Venter i 2 sekunder
             setTimeout(() => {
                 if (gameActive) {
                     el.classList.remove('hit');
+                    // Kjører funksjonen som låser opp 'erNede'-variabelen
+                    if (onRespawnCallback) onRespawnCallback();
                 }
             }, respawnTime);
         }
 
-        // Hindre iPad-scroll
+        // Generell hindring av scrolling på iPad under spill
         document.addEventListener('touchmove', (e) => {
             if (gameActive) e.preventDefault();
         }, { passive: false });
